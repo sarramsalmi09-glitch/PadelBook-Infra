@@ -18,7 +18,7 @@ module "reseau" {
 }
 
 module "calcul" {
-  source      = "./modules/calcul"
-  subnet_id   = module.reseau.private_app_subnet_a_id
-  sg_app_id   = module.reseau.sg_app_id
+  source    = "./modules/calcul"
+  subnet_id = module.reseau.private_app_subnet_a_id
+  sg_app_id = module.reseau.sg_app_id
 }

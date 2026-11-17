@@ -2,7 +2,7 @@ resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
   enable_dns_hostnames = true
-  tags = { Name = "padelbook-vpc" }
+  tags                 = { Name = "padelbook-vpc" }
 }
 
 resource "aws_subnet" "public_a" {
@@ -10,7 +10,7 @@ resource "aws_subnet" "public_a" {
   cidr_block              = "10.0.1.0/24"
   availability_zone       = "us-east-1a"
   map_public_ip_on_launch = true
-  tags = { Name = "padelbook-public-a" }
+  tags                    = { Name = "padelbook-public-a" }
 }
 
 resource "aws_subnet" "public_b" {
@@ -18,26 +18,26 @@ resource "aws_subnet" "public_b" {
   cidr_block              = "10.0.2.0/24"
   availability_zone       = "us-east-1b"
   map_public_ip_on_launch = true
-  tags = { Name = "padelbook-public-b" }
+  tags                    = { Name = "padelbook-public-b" }
 }
 
 resource "aws_subnet" "private_app_a" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.11.0/24"
   availability_zone = "us-east-1a"
-  tags = { Name = "padelbook-private-app-a" }
+  tags              = { Name = "padelbook-private-app-a" }
 }
 
 resource "aws_subnet" "private_app_b" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.12.0/24"
   availability_zone = "us-east-1b"
-  tags = { Name = "padelbook-private-app-b" }
+  tags              = { Name = "padelbook-private-app-b" }
 }
 
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
-  tags = { Name = "padelbook-igw" }
+  tags   = { Name = "padelbook-igw" }
 }
 
 resource "aws_route_table" "public" {
@@ -61,7 +61,7 @@ resource "aws_route_table_association" "public_b" {
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
-  tags = { Name = "padelbook-rt-private" }
+  tags   = { Name = "padelbook-rt-private" }
 }
 
 resource "aws_route" "private_nat" {
