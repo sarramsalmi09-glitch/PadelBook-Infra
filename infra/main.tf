@@ -13,7 +13,8 @@ provider "aws" {
 }
 
 module "reseau" {
-  source = "./modules/reseau"
+  source      = "./modules/reseau"
+  admin_cidrs = var.admin_cidrs
 }
 
 module "calcul" {
