@@ -1,4 +1,10 @@
 terraform {
+  backend "s3" {
+    bucket = "padelbook-tfstate-771246930529"
+    key    = "padelbook/terraform.tfstate"
+    region = "us-east-1"
+  }
+
   required_version = ">= 1.5.0"
   required_providers {
     aws = {
@@ -10,6 +16,16 @@ terraform {
 
 provider "aws" {
   region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Projet        = "PadelBook"
+      Groupe        = "ING-4-CIM"
+      Environnement = "dev"
+      Responsable   = "Tarek"
+      GerePar       = "Terraform"
+    }
+  }
 }
 
 module "reseau" {

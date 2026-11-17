@@ -3,21 +3,21 @@ resource "aws_security_group" "alb" {
   name        = "padelbook-sg-alb"
   description = "ALB - point d entree Internet"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   tags = { Name = "sg-alb" }
 }
 
@@ -26,28 +26,28 @@ resource "aws_security_group" "app" {
   name        = "padelbook-sg-app"
   description = "Instances applicatives"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     from_port       = 80
     to_port         = 80
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
   }
-  
+
   ingress {
     from_port       = 22
     to_port         = 22
     protocol        = "tcp"
     security_groups = [aws_security_group.nat.id]
   }
-  
+
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"] 
+    cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   tags = { Name = "sg-app" }
 }
 
@@ -56,14 +56,14 @@ resource "aws_security_group" "db" {
   name        = "padelbook-sg-db"
   description = "Base de donnees RDS"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     from_port       = 3306
     to_port         = 3306
     protocol        = "tcp"
     security_groups = [aws_security_group.app.id]
   }
-  
+
   egress {
     from_port   = 0
     to_port     = 0
