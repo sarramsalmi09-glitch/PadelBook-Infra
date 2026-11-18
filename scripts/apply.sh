@@ -3,7 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../infra"
 
-aws sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
+# Chemin absolu vers AWS CLI pour Git Bash
+AWS="/c/Program Files/Amazon/AWSCLIV2/aws"
+
+# Vérification de la session AWS
+"$AWS" sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
+
+# Vérification du fichier backend.hcl
 [ -f backend.hcl ] || { echo "backend.hcl manquant : lancez d'abord  bash scripts/bootstrap-state.sh"; exit 1; }
 
 START=$(date +%s)

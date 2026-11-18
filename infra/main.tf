@@ -1,17 +1,15 @@
 terraform {
-  backend "s3" {
-    bucket = "padelbook-tfstate-771246930529"
-    key    = "padelbook/terraform.tfstate"
-    region = "us-east-1"
-  }
+  required_version = ">= 1.11.0"
 
-  required_version = ">= 1.5.0"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
   }
+
+  # L'etat est stocke dans S3. Les valeurs sont dans infra/backend.hcl.
+  backend "s3" {}
 }
 
 locals {

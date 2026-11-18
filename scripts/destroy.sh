@@ -3,7 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../infra"
 
-aws sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
+# Chemin absolu vers AWS CLI pour Git Bash
+AWS="/c/Program Files/Amazon/AWSCLIV2/aws"
+# Vérification de la session AWS
+"$AWS" sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
+
+# Vérification du fichier backend.hcl
 [ -f backend.hcl ] || { echo "backend.hcl manquant : lancez d'abord  bash scripts/bootstrap-state.sh"; exit 1; }
 
 START=$(date +%s)
@@ -14,15 +19,15 @@ echo "$(date -u +%FT%TZ) | destroy | $(( END-START )) s" >> ../docs/journal-dest
 
 echo
 echo "== Verification des restes =="
-EC2=$(aws ec2 describe-instances --region us-east-1 \
+EC2=$("$AWS" ec2 describe-instances --region us-east-1 \
   --filters "Name=tag:Projet,Values=padelbook" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
   --query 'Reservations[].Instances[].InstanceId' --output text)
-NATGW=$(aws ec2 describe-nat-gateways --region us-east-1 \
+NATGW=$("$AWS" ec2 describe-nat-gateways --region us-east-1 \
   --filter "Name=tag:Projet,Values=padelbook" "Name=state,Values=available,pending" \
   --query 'NatGateways[].NatGatewayId' --output text)
-ALB=$(aws elbv2 describe-load-balancers --region us-east-1 \
+ALB=$("$AWS" elbv2 describe-load-balancers --region us-east-1 \
   --query "LoadBalancers[?contains(LoadBalancerName,'padelbook')].LoadBalancerArn" --output text 2>/dev/null || true)
-RDS=$(aws rds describe-db-instances --region us-east-1 \
+RDS=$("$AWS" rds describe-db-instances --region us-east-1 \
   --query "DBInstances[?contains(DBInstanceIdentifier,'padelbook')].DBInstanceIdentifier" --output text 2>/dev/null || true)
 
 if [ -z "$EC2$NATGW$ALB$RDS" ]; then
