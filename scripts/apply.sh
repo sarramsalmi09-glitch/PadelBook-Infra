@@ -1,7 +1,19 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# Reconstruit TOUTE l'infrastructure avec une seule commande.
+set -euo pipefail
 cd "$(dirname "$0")/../infra"
-echo "🚀 Déploiement de l'infrastructure PadelBook..."
-terraform init
-terraform apply -var-file="env/dev.tfvars" --auto-approve
-echo "✅ Déploiement terminé."s
+
+aws sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
+[ -f backend.hcl ] || { echo "backend.hcl manquant : lancez d'abord  bash scripts/bootstrap-state.sh"; exit 1; }
+
+START=$(date +%s)
+terraform init -input=false -backend-config=backend.hcl
+terraform apply -input=false -auto-approve -var-file=env/dev.tfvars
+END=$(date +%s)
+
+echo
+echo "Infrastructure prete en $(( (END-START)/60 )) min $(( (END-START)%60 )) s."
+echo "$(date -u +%FT%TZ) | apply | $(( END-START )) s" >> ../docs/journal-destructions.md
+echo
+echo "Adresse du site : http://$(terraform output -raw alb_dns_name)"
+echo "Les serveurs mettent encore 2 a 4 minutes a devenir sains : lancez  bash scripts/verifier.sh"
