@@ -8,3 +8,9 @@ variable "admin_cidrs" {
     error_message = "Chaque adresse doit finir par /32, par exemple 41.226.10.5/32."
   }
 }
+
+variable "region" {
+  description = "Region AWS imposee par le Learner Lab."
+  type        = string
+  default     = "us-east-1"
+}

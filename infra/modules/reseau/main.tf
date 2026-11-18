@@ -1,3 +1,11 @@
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
+locals {
+  az_a = data.aws_availability_zones.available.names[0]
+  az_b = data.aws_availability_zones.available.names[1]
+}
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
@@ -9,7 +17,7 @@ resource "aws_vpc" "main" {
 resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.1.0/24"
-  availability_zone       = "us-east-1a"
+  availability_zone       = local.az_a
   map_public_ip_on_launch = true
   tags                    = { Name = "padelbook-public-a" }
 }
@@ -17,7 +25,7 @@ resource "aws_subnet" "public_a" {
 resource "aws_subnet" "public_b" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.2.0/24"
-  availability_zone       = "us-east-1b"
+  availability_zone       = local.az_b
   map_public_ip_on_launch = true
   tags                    = { Name = "padelbook-public-b" }
 }
@@ -26,14 +34,14 @@ resource "aws_subnet" "public_b" {
 resource "aws_subnet" "private_app_a" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.11.0/24"
-  availability_zone = "us-east-1a"
+  availability_zone = local.az_a
   tags              = { Name = "padelbook-private-app-a" }
 }
 
 resource "aws_subnet" "private_app_b" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.12.0/24"
-  availability_zone = "us-east-1b"
+  availability_zone = local.az_b
   tags              = { Name = "padelbook-private-app-b" }
 }
 
@@ -41,14 +49,14 @@ resource "aws_subnet" "private_app_b" {
 resource "aws_subnet" "private_data_a" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.21.0/24"
-  availability_zone = "us-east-1a"
+  availability_zone = local.az_a
   tags              = { Name = "padelbook-private-data-a" }
 }
 
 resource "aws_subnet" "private_data_b" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.22.0/24"
-  availability_zone = "us-east-1b"
+  availability_zone = local.az_b
   tags              = { Name = "padelbook-private-data-b" }
 }
 
