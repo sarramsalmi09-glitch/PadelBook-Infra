@@ -3,3 +3,8 @@ variable "admin_cidrs" {
   type        = list(string)
   default     = []
 }
+variable "key_name" {
+  description = "Paire de cles du Learner Lab."
+  type        = string
+  default     = "vockey"
+}

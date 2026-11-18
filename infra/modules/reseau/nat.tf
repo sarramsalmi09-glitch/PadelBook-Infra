@@ -13,31 +13,43 @@ resource "aws_instance" "nat" {
   subnet_id              = aws_subnet.public_a.id
   vpc_security_group_ids = [aws_security_group.nat.id]
 
-  # Obligatoire pour que la NAT fonctionne
   source_dest_check = false
+  key_name          = var.key_name
+
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
+  root_block_device {
+    volume_type = "gp3"
+    volume_size = 8
+    encrypted   = true
+  }
+
+  metadata_options {
+    http_tokens = "required"
+  }
 
   user_data = <<-EOF
     #!/bin/bash
-    # 1. Activer le transfert IP (persistant au redémarrage)
+    set -euxo pipefail
+
     echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/99-nat.conf
     sysctl -p /etc/sysctl.d/99-nat.conf
 
-    # 2. Installer iptables (indisponible par défaut sur AL2023)
-    dnf install -y iptables-services
-    systemctl enable iptables
-    systemctl start iptables
+    for i in $(seq 1 20); do dnf install -y iptables-services && break || sleep 10; done
 
-    # 3. Détecter automatiquement l'interface réseau (plus fiable que eth0)
-    INTERFACE=$(ip route | grep default | awk '{print $5}' | head -n1)
+    INTERFACE=$(ip route show default | awk '{print $5; exit}')
 
-    # 4. Configurer le MASQUERADE (NAT)
-    iptables -t nat -A POSTROUTING -o $INTERFACE -j MASQUERADE
+    iptables -t nat -A POSTROUTING -o "$INTERFACE" -j MASQUERADE
     iptables -F FORWARD
     iptables -A FORWARD -j ACCEPT
 
-    # 5. Sauvegarder les règles
     service iptables save
+    systemctl enable --now iptables
   EOF
+
+  user_data_replace_on_change = true
 
   tags = { Name = "padelbook-nat-instance" }
 }
