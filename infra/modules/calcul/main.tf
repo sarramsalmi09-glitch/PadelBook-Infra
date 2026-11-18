@@ -45,5 +45,5 @@ resource "aws_instance" "app_1" {
   EOT
 
   user_data_replace_on_change = true
-  tags = { Name = "padelbook-app-1" }
+  tags                        = { Name = "padelbook-app-1" }
 }

@@ -5,6 +5,7 @@ resource "aws_vpc" "main" {
   tags                 = { Name = "padelbook-vpc" }
 }
 
+# --- Sous-réseaux Publics ---
 resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.1.0/24"
@@ -21,6 +22,7 @@ resource "aws_subnet" "public_b" {
   tags                    = { Name = "padelbook-public-b" }
 }
 
+# --- Sous-réseaux Privés App ---
 resource "aws_subnet" "private_app_a" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.11.0/24"
@@ -35,11 +37,28 @@ resource "aws_subnet" "private_app_b" {
   tags              = { Name = "padelbook-private-app-b" }
 }
 
+# --- Sous-réseaux Privés Data ---
+resource "aws_subnet" "private_data_a" {
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.0.21.0/24"
+  availability_zone = "us-east-1a"
+  tags              = { Name = "padelbook-private-data-a" }
+}
+
+resource "aws_subnet" "private_data_b" {
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = "10.0.22.0/24"
+  availability_zone = "us-east-1b"
+  tags              = { Name = "padelbook-private-data-b" }
+}
+
+# --- Internet Gateway ---
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
   tags   = { Name = "padelbook-igw" }
 }
 
+# --- Tables de routage Publiques ---
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
   route {
@@ -59,6 +78,7 @@ resource "aws_route_table_association" "public_b" {
   route_table_id = aws_route_table.public.id
 }
 
+# --- Tables de routage Privées App (via NAT) ---
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
   tags   = { Name = "padelbook-rt-private" }
@@ -78,4 +98,20 @@ resource "aws_route_table_association" "private_a" {
 resource "aws_route_table_association" "private_b" {
   subnet_id      = aws_subnet.private_app_b.id
   route_table_id = aws_route_table.private.id
+}
+
+# --- Tables de routage Privées Data (Pas d'Internet) ---
+resource "aws_route_table" "private_data" {
+  vpc_id = aws_vpc.main.id
+  tags   = { Name = "padelbook-rt-private-data" }
+}
+
+resource "aws_route_table_association" "private_data_a" {
+  subnet_id      = aws_subnet.private_data_a.id
+  route_table_id = aws_route_table.private_data.id
+}
+
+resource "aws_route_table_association" "private_data_b" {
+  subnet_id      = aws_subnet.private_data_b.id
+  route_table_id = aws_route_table.private_data.id
 }
