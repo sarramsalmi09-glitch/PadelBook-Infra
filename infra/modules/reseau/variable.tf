@@ -8,3 +8,8 @@ variable "key_name" {
   type        = string
   default     = "vockey"
 }
+variable "tags" {
+  description = "Etiquettes a mettre sur les serveurs lances par l'Auto Scaling Group."
+  type        = map(string)
+  default     = {}
+}

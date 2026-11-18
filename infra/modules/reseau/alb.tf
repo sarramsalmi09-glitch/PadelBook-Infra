@@ -11,13 +11,14 @@ resource "aws_lb" "app" {
 
 # Le groupe cible (où l'ALB envoie le trafic)
 resource "aws_lb_target_group" "app" {
-  name     = "padelbook-tg"
-  port     = 80
-  protocol = "HTTP"
-  vpc_id   = aws_vpc.main.id
+  name                 = "padelbook-tg"
+  port                 = 80
+  protocol             = "HTTP"
+  vpc_id               = aws_vpc.main.id
+  deregistration_delay = 30
 
   health_check {
-    path                = "/"
+    path                = "/health"
     protocol            = "HTTP"
     matcher             = "200"
     interval            = 15
@@ -39,26 +40,70 @@ resource "aws_lb_listener" "front_end" {
   }
 }
 
-# Le Launch Template (Le modèle de machine pour l'Auto Scaling)
+# Le Launch Template (le modele des serveurs de l'Auto Scaling Group)
 resource "aws_launch_template" "app" {
-  name_prefix   = "padelbook-lt-"
-  image_id      = "ami-00f43ee0e98d52529"
-  instance_type = "t3.micro"
-
+  name_prefix            = "padelbook-lt-"
+  image_id               = data.aws_ami.amazon_linux_2023.id
+  instance_type          = "t3.micro"
+  key_name               = var.key_name
   vpc_security_group_ids = [aws_security_group.app.id]
 
-  user_data = base64encode(<<-EOF
+  iam_instance_profile {
+    name = "LabInstanceProfile"
+  }
+
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  block_device_mappings {
+    device_name = "/dev/xvda"
+    ebs {
+      volume_type           = "gp3"
+      volume_size           = 8
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  user_data = base64encode(<<-EOT
     #!/bin/bash
-    yum update -y
-    yum install -y nginx
-    systemctl start nginx
-    systemctl enable nginx
-    echo "<h1>PadelBook - Instance $(hostname)</h1>" > /usr/share/nginx/html/index.html
-  EOF
+    set -euxo pipefail
+
+    # Necessite la sortie Internet par la NAT. On reessaie : la NAT peut etre en retard.
+    for i in $(seq 1 20); do dnf install -y nginx && break || sleep 15; done
+
+    # Identite de cette instance (IMDSv2) : pour voir la repartition de charge
+    TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+    IID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+    AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+
+    echo "<h1>PadelBook</h1><p>Instance : $IID</p><p>Zone : $AZ</p>" > /usr/share/nginx/html/index.html
+    echo 'location = /health { default_type text/plain; return 200 "ok"; }' > /etc/nginx/default.d/health.conf
+    systemctl enable --now nginx
+    echo "PADELBOOK-L4-OK nginx installe via NAT, $IID, $AZ, $(date -u +%FT%TZ)" | tee /dev/console
+  EOT
   )
 
   tag_specifications {
     resource_type = "instance"
-    tags          = { Name = "padelbook-app-asg" }
+    tags          = merge(var.tags, { Name = "padelbook-app-asg" })
+  }
+
+  tag_specifications {
+    resource_type = "volume"
+    tags          = var.tags
+  }
+
+  update_default_version = true
+
+  lifecycle {
+    create_before_destroy = true
   }
 }

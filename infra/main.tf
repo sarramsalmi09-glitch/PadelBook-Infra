@@ -14,23 +14,29 @@ terraform {
   }
 }
 
+# --- Phase 6A : Les étiquettes centralisées ---
+locals {
+  tags = {
+    Projet        = "padelbook" # en minuscules (pour le script de nettoyage)
+    Groupe        = "ING-4-CIM"
+    Environnement = "dev"
+    Responsable   = "Tarek"
+    "GéréPar"     = "Terraform" # avec accent
+  }
+}
+
 provider "aws" {
   region = "us-east-1"
 
   default_tags {
-    tags = {
-      Projet        = "PadelBook"
-      Groupe        = "ING-4-CIM"
-      Environnement = "dev"
-      Responsable   = "Tarek"
-      GerePar       = "Terraform"
-    }
+    tags = local.tags
   }
 }
 
 module "reseau" {
   source      = "./modules/reseau"
   admin_cidrs = var.admin_cidrs
+  tags        = local.tags # On passe les étiquettes au réseau
 }
 
 module "calcul" {
