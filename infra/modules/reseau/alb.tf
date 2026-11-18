@@ -107,3 +107,51 @@ resource "aws_launch_template" "app" {
     create_before_destroy = true
   }
 }
+# L'Auto Scaling Group : garde 2 serveurs en vie (un par zone) et les remplace en cas de panne
+resource "aws_autoscaling_group" "app" {
+  name             = "padelbook-asg"
+  min_size         = 2
+  max_size         = 3
+  desired_capacity = 2
+
+  vpc_zone_identifier = [aws_subnet.private_app_a.id, aws_subnet.private_app_b.id]
+  target_group_arns   = [aws_lb_target_group.app.arn]
+
+  health_check_type         = "ELB"
+  health_check_grace_period = 300
+  wait_for_capacity_timeout = "10m"
+
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = aws_launch_template.app.latest_version
+  }
+
+  instance_refresh {
+    strategy = "Rolling"
+    preferences {
+      min_healthy_percentage = 50
+    }
+  }
+
+  tag {
+    key                 = "Name"
+    value               = "padelbook-app-asg"
+    propagate_at_launch = true
+  }
+
+  depends_on = [aws_route.private_nat]
+}
+
+# Ajoute un serveur quand le CPU moyen dépasse 60 %
+resource "aws_autoscaling_policy" "cpu" {
+  name                   = "padelbook-cpu-target"
+  autoscaling_group_name = aws_autoscaling_group.app.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+    target_value = 60
+  }
+}
