@@ -42,7 +42,7 @@ resource "aws_lb_listener" "front_end" {
 # Le Launch Template (Le modèle de machine pour l'Auto Scaling)
 resource "aws_launch_template" "app" {
   name_prefix   = "padelbook-lt-"
-  image_id      = data.aws_ami.al2023.id
+  image_id      = "ami-00f43ee0e98d52529"
   instance_type = "t3.micro"
 
   vpc_security_group_ids = [aws_security_group.app.id]
