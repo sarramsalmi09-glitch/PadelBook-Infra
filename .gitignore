@@ -1,0 +1,16 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Propre a chaque compte AWS (nom du bucket) : ne pas commiter
+infra/backend.hcl
+
+# Secrets : JAMAIS dans Git
+.env
+.aws/
+credentials
+*.pem
+*.key
