@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../infra"
 
 # Chemin absolu vers AWS CLI pour Git Bash
-AWS="/c/Program Files/Amazon/AWSCLIV2/aws"
+AWS="$(command -v aws || echo '/c/Program Files/Amazon/AWSCLIV2/aws.exe')"
 # Vérification de la session AWS
 "$AWS" sts get-caller-identity >/dev/null || { echo "Identifiants AWS absents ou expires : voir README."; exit 1; }
 

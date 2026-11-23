@@ -8,3 +8,4 @@ output "private_data_subnet_ids" {
   value = [aws_subnet.private_data_a.id, aws_subnet.private_data_b.id]
 }
 output "asg_name" { value = aws_autoscaling_group.app.name }
+output "sg_db_id" { value = aws_security_group.db.id }

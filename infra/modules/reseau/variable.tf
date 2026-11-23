@@ -13,3 +13,13 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+variable "secrets_bucket" {
+  description = "Bucket S3 qui contient le fichier secret de la base."
+  type        = string
+}
+
+variable "secrets_key" {
+  description = "Chemin du fichier secret dans le bucket."
+  type        = string
+  default     = "secrets/db.env"
+}
