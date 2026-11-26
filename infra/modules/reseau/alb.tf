@@ -1,4 +1,4 @@
-# Le Load Balancer (Le chef d'orchestre)
+# 1. Le Load Balancer (Le chef d'orchestre)
 resource "aws_lb" "app" {
   name               = "padelbook-alb"
   internal           = false
@@ -9,7 +9,7 @@ resource "aws_lb" "app" {
   tags = { Name = "padelbook-alb" }
 }
 
-# Le groupe cible (où l'ALB envoie le trafic)
+# 2. Le groupe cible (où l'ALB envoie le trafic)
 resource "aws_lb_target_group" "app" {
   name                 = "padelbook-tg"
   port                 = 80
@@ -28,7 +28,7 @@ resource "aws_lb_target_group" "app" {
   }
 }
 
-# Le listener (écoute sur le port 80 et redirige vers le groupe cible)
+# 3. Le listener (écoute sur le port 80 et redirige vers le groupe cible)
 resource "aws_lb_listener" "front_end" {
   load_balancer_arn = aws_lb.app.arn
   port              = "80"
@@ -40,7 +40,7 @@ resource "aws_lb_listener" "front_end" {
   }
 }
 
-# Le Launch Template (le modele des serveurs de l'Auto Scaling Group)
+# 4. Le Launch Template (le modele des serveurs)
 resource "aws_launch_template" "app" {
   name_prefix            = "padelbook-lt-"
   image_id               = data.aws_ami.amazon_linux_2023.id
@@ -75,11 +75,8 @@ resource "aws_launch_template" "app" {
   user_data = base64encode(<<-EOT
     #!/bin/bash
     set -euxo pipefail
+    for i in $(seq 1 20); do dnf install -y nginx mariadb105 && break || sleep 15; done
 
-    # Necessite la sortie Internet par la NAT. On reessaie : la NAT peut etre en retard.
-    for i in $(seq 1 20); do dnf install -y nginx && break || sleep 15; done
-
-    # Identite de cette instance (IMDSv2) : pour voir la repartition de charge
     TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
     IID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
     AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
@@ -87,7 +84,43 @@ resource "aws_launch_template" "app" {
     echo "<h1>PadelBook</h1><p>Instance : $IID</p><p>Zone : $AZ</p>" > /usr/share/nginx/html/index.html
     echo 'location = /health { default_type text/plain; return 200 "ok"; }' > /etc/nginx/default.d/health.conf
     systemctl enable --now nginx
-    echo "PADELBOOK-L4-OK nginx installe via NAT, $IID, $AZ, $(date -u +%FT%TZ)" | tee /dev/console
+
+    # --- L5 : lire le secret et se connecter a la base ---
+    set +x
+    install -d -m 700 /etc/padelbook
+    for i in $(seq 1 80); do
+      aws s3 cp "s3://${var.secrets_bucket}/${var.secrets_key}" /etc/padelbook/db.env --region us-east-1 && break || sleep 15
+    done
+    chmod 600 /etc/padelbook/db.env
+    set -a; . /etc/padelbook/db.env; set +a
+
+    for i in $(seq 1 80); do
+      MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USER" -e "SELECT 1" "$DB_NAME" && break || sleep 15
+    done
+
+    MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" <<'SQL'
+    CREATE TABLE IF NOT EXISTS courts (
+      id INT PRIMARY KEY,
+      nom VARCHAR(50) NOT NULL,
+      actif TINYINT(1) NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS bookings (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      court_id INT NOT NULL,
+      date_reservation DATE NOT NULL,
+      heure_debut TIME NOT NULL,
+      nom_joueur VARCHAR(100) NOT NULL,
+      cree_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (court_id) REFERENCES courts(id),
+      UNIQUE (court_id, date_reservation, heure_debut)
+    );
+    INSERT IGNORE INTO courts (id, nom, actif) VALUES
+      (1,'Terrain 1',1),(2,'Terrain 2',1),(3,'Terrain 3',1),(4,'Terrain 4',1);
+    SQL
+
+    NB=$(MYSQL_PWD="$DB_PASSWORD" mysql -N -B -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM courts")
+    set -x
+    echo "PADELBOOK-L5-OK base connectee, terrains=$NB, $(date -u +%FT%TZ)" | tee /dev/console
   EOT
   )
 
@@ -107,7 +140,8 @@ resource "aws_launch_template" "app" {
     create_before_destroy = true
   }
 }
-# L'Auto Scaling Group : garde 2 serveurs en vie (un par zone) et les remplace en cas de panne
+
+# 5. L'Auto Scaling Group
 resource "aws_autoscaling_group" "app" {
   name             = "padelbook-asg"
   min_size         = 2
@@ -126,13 +160,6 @@ resource "aws_autoscaling_group" "app" {
     version = aws_launch_template.app.latest_version
   }
 
-  instance_refresh {
-    strategy = "Rolling"
-    preferences {
-      min_healthy_percentage = 50
-    }
-  }
-
   tag {
     key                 = "Name"
     value               = "padelbook-app-asg"
@@ -142,7 +169,7 @@ resource "aws_autoscaling_group" "app" {
   depends_on = [aws_route.private_nat]
 }
 
-# Ajoute un serveur quand le CPU moyen dépasse 60 %
+# 6. La politique de scaling CPU
 resource "aws_autoscaling_policy" "cpu" {
   name                   = "padelbook-cpu-target"
   autoscaling_group_name = aws_autoscaling_group.app.name

@@ -25,9 +25,9 @@ resource "aws_instance" "nat" {
     volume_size = 8
     encrypted   = true
   }
-
   metadata_options {
-    http_tokens = "required"
+    http_endpoint = "enabled"
+    http_tokens   = "required"
   }
 
   user_data = <<-EOF

@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.11.0"
 
   required_providers {
-    aws = {
+        aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 4.0" # <-- On met la version 4
     }
     random = {
       source  = "hashicorp/random"
@@ -12,7 +12,6 @@ terraform {
     }
   }
 
-  # L'etat est stocke dans S3. Les valeurs sont dans infra/backend.hcl.
   backend "s3" {}
 }
 
@@ -51,7 +50,6 @@ module "stockage" {
   source = "./modules/stockage"
 }
 
-# Fichier secret lu par les serveurs au demarrage (bucket prive et chiffre)
 resource "aws_s3_object" "db_secret" {
   bucket                 = module.stockage.bucket_name
   key                    = "secrets/db.env"
@@ -62,4 +60,6 @@ resource "aws_s3_object" "db_secret" {
     DB_USER=padelbook_admin
     DB_PASSWORD=${module.donnees.db_password}
   EOT
+
+  depends_on = [module.stockage]
 }

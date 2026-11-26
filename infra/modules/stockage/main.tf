@@ -1,38 +1,42 @@
 data "aws_caller_identity" "me" {}
 
-resource "aws_s3_bucket" "app" {
-  bucket        = "padelbook-app-${data.aws_caller_identity.me.account_id}"
-  force_destroy = true
-  tags          = { Name = "padelbook-app" }
+locals {
+  bucket_name = "padelbook-app-${data.aws_caller_identity.me.account_id}"
+}
 
-  # On ignore cette vérification car le Learner Lab la bloque
-  lifecycle {
-    ignore_changes = [
-      object_lock_configuration,
+# On génère le fichier JSON de chiffrement en local pour éviter les bugs de guillemets Windows
+resource "local_file" "encryption_json" {
+  content = jsonencode({
+    Rules = [
+      {
+        ApplyServerSideEncryptionByDefault = {
+          SSEAlgorithm = "AES256"
+        }
+      }
     ]
+  })
+  filename = "${path.module}/encryption.json"
+}
+
+resource "null_resource" "create_bucket" {
+  triggers = {
+    bucket_name = local.bucket_name
   }
-}
 
-resource "aws_s3_bucket_versioning" "app" {
-  bucket = aws_s3_bucket.app.id
-  versioning_configuration {
-    status = "Enabled"
+  provisioner "local-exec" {
+    command = "aws s3api create-bucket --bucket ${self.triggers.bucket_name} --region us-east-1 || true"
   }
-}
 
-resource "aws_s3_bucket_public_access_block" "app" {
-  bucket                  = aws_s3_bucket.app.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
+  provisioner "local-exec" {
+    command = "aws s3api put-public-access-block --bucket ${self.triggers.bucket_name} --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
+  }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "app" {
-  bucket = aws_s3_bucket.app.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
+  # On utilise le fichier généré juste au-dessus
+  provisioner "local-exec" {
+    command = "aws s3api put-bucket-encryption --bucket ${self.triggers.bucket_name} --server-side-encryption-configuration file://${path.module}/encryption.json"
+  }
+
+  provisioner "local-exec" {
+    command = "aws s3api put-bucket-versioning --bucket ${self.triggers.bucket_name} --versioning-configuration Status=Enabled"
   }
 }
