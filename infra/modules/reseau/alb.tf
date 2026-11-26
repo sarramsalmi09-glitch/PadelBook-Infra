@@ -84,6 +84,7 @@ resource "aws_launch_template" "app" {
     echo "<h1>PadelBook</h1><p>Instance : $IID</p><p>Zone : $AZ</p>" > /usr/share/nginx/html/index.html
     echo 'location = /health { default_type text/plain; return 200 "ok"; }' > /etc/nginx/default.d/health.conf
     systemctl enable --now nginx
+        echo "PADELBOOK-L4-OK nginx installe via NAT, $IID, $AZ, $(date -u +%FT%TZ)" | tee /dev/console
 
     # --- L5 : lire le secret et se connecter a la base ---
     set +x

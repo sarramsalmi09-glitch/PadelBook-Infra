@@ -2,13 +2,21 @@ terraform {
   required_version = ">= 1.11.0"
 
   required_providers {
-        aws = {
+    aws = {
       source  = "hashicorp/aws"
-      version = "~> 4.0" # <-- On met la version 4
+      version = "~> 4.0" # Learner Lab : voir docs
     }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
+    }
+    local = {
+      source  = "hashicorp/local"
+      version = ">= 2.5"
+    }
+    null = {
+      source  = "hashicorp/null"
+      version = ">= 3.2"
     }
   }
 

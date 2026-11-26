@@ -12,6 +12,20 @@ AWS="$(command -v aws || echo '/c/Program Files/Amazon/AWSCLIV2/aws.exe')"
 [ -f backend.hcl ] || { echo "backend.hcl manquant : lancez d'abord  bash scripts/bootstrap-state.sh"; exit 1; }
 
 START=$(date +%s)
+# Snapshot manuel AVANT la destruction : detruire RDS efface ses sauvegardes automatiques
+STATUS=$("$AWS" rds describe-db-instances --db-instance-identifier padelbook-db \
+  --region us-east-1 --query 'DBInstances[0].DBInstanceStatus' --output text 2>/dev/null || true)
+if [ "$STATUS" = "available" ]; then
+  SNAP="padelbook-manuel-$(date +%Y%m%d-%H%M)"
+  echo "Creation du snapshot $SNAP (2 a 5 minutes)..."
+  "$AWS" rds create-db-snapshot --db-instance-identifier padelbook-db \
+    --db-snapshot-identifier "$SNAP" --region us-east-1 >/dev/null
+  "$AWS" rds wait db-snapshot-available --db-snapshot-identifier "$SNAP" --region us-east-1
+  echo "Snapshot $SNAP pret."
+  echo "$(date -u +%FT%TZ) | snapshot | $SNAP" >> ../docs/journal-destructions.md
+else
+  echo "Pas de base disponible (statut : ${STATUS:-aucune}) : pas de snapshot."
+fi
 terraform init -input=false -backend-config=backend.hcl
 terraform destroy -input=false -auto-approve -var-file=env/dev.tfvars
 END=$(date +%s)

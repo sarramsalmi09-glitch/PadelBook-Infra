@@ -31,3 +31,8 @@ ID=$(aws ec2 describe-instances --region us-east-1 \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 aws ec2 get-console-output --instance-id "$ID" --latest --region us-east-1 --output text \
   | grep "PADELBOOK-L4-OK" || echo "Pas encore de message (la console AWS a 1 a 3 minutes de retard) : relancez dans 1 minute."
+  
+echo
+echo "== 4. Preuve de la connexion a la base (message ecrit par le serveur)"
+aws ec2 get-console-output --instance-id "$ID" --latest --region us-east-1 --output text \
+  | grep "PADELBOOK-L5-OK" || echo "Pas encore de message L5 (la base met 5 a 10 minutes) : relancez dans 2 minutes."
