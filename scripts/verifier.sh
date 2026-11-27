@@ -3,6 +3,8 @@
 # et prouve que les serveurs prives sont sortis sur Internet (via la NAT instance).
 set -uo pipefail
 cd "$(dirname "$0")/../infra"
+export PYTHONIOENCODING=utf-8
+export PYTHONUTF8=1
 
 ALB=$(terraform output -raw alb_dns_name)
 ASG=$(terraform output -raw asg_name)
