@@ -61,6 +61,9 @@ resource "aws_launch_template" "app" {
     http_tokens                 = "required"
     http_put_response_hop_limit = 1
   }
+  monitoring {
+    enabled = true
+  }
 
   block_device_mappings {
     device_name = "/dev/xvda"

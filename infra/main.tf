@@ -71,3 +71,12 @@ resource "aws_s3_object" "db_secret" {
 
   depends_on = [module.stockage]
 }
+
+module "supervision" {
+  source         = "./modules/supervision"
+  region         = var.region
+  alb_arn_suffix = module.reseau.alb_arn_suffix
+  tg_arn_suffix  = module.reseau.tg_arn_suffix
+  asg_name       = module.reseau.asg_name
+  db_identifier  = module.donnees.db_identifier
+}
