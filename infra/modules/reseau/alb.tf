@@ -170,10 +170,8 @@ resource "aws_autoscaling_group" "app" {
     propagate_at_launch = true
   }
 
-  depends_on = [aws_route.private_nat]
-}
-
-# 6. La politique de scaling CPU
+  depends_on = [aws_route.private_nat, aws_cloudwatch_log_group.nginx]
+} # 6. La politique de scaling CPU
 resource "aws_autoscaling_policy" "cpu" {
   name                   = "padelbook-cpu-target"
   autoscaling_group_name = aws_autoscaling_group.app.name
@@ -185,4 +183,9 @@ resource "aws_autoscaling_policy" "cpu" {
     }
     target_value = 60
   }
+}
+# Groupe de journaux CloudWatch pour nginx (cree AVANT les serveurs)
+resource "aws_cloudwatch_log_group" "nginx" {
+  name              = "/padelbook/nginx"
+  retention_in_days = 7
 }
