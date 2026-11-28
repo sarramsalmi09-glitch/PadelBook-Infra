@@ -19,3 +19,7 @@ Chaque `apply.sh` et `destroy.sh` ajoute une ligne ici automatiquement.2026-11-2
 2026-11-27T22:05:42Z | snapshot | padelbook-manuel-20261127-2302
 2026-11-27T22:11:19Z | snapshot | padelbook-manuel-20261127-2308
 2026-11-27T22:14:05Z | destroy | 352 s
+2026-11-27T22:33:45Z | apply | 538 s
+2026-11-27T23:17:20Z | snapshot | padelbook-manuel-20261128-0014
+2026-11-27T23:19:59Z | destroy | 347 s
+2026-11-28T10:36:54Z | apply | 27 s

@@ -87,6 +87,24 @@ resource "aws_launch_template" "app" {
     echo "<h1>PadelBook</h1><p>Instance : $IID</p><p>Zone : $AZ</p>" > /usr/share/nginx/html/index.html
     echo 'location = /health { default_type text/plain; return 200 "ok"; }' > /etc/nginx/default.d/health.conf
     systemctl enable --now nginx
+    
+    # --- L6 : envoyer les journaux nginx dans CloudWatch Logs ---
+    for i in $(seq 1 20); do dnf install -y amazon-cloudwatch-agent && break || sleep 15; done
+    cat > /opt/aws/amazon-cloudwatch-agent/etc/config.json <<'JSON'
+    {
+      "logs": {
+        "logs_collected": {
+          "files": {
+            "collect_list": [
+              {"file_path": "/var/log/nginx/access.log", "log_group_name": "/padelbook/nginx", "log_stream_name": "{instance_id}/access"},
+              {"file_path": "/var/log/nginx/error.log", "log_group_name": "/padelbook/nginx", "log_stream_name": "{instance_id}/error"}
+            ]
+          }
+        }
+      }
+    }
+    JSON
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/config.json
         echo "PADELBOOK-L4-OK nginx installe via NAT, $IID, $AZ, $(date -u +%FT%TZ)" | tee /dev/console
 
     # --- L5 : lire le secret et se connecter a la base ---
