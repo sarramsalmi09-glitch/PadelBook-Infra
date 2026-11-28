@@ -15,5 +15,6 @@ credentials
 *.pem
 *.key
 infra/modules/stockage/encryption.json
-*.loglog_instance.txt
+*.log
+log_instance.txt
 build/
