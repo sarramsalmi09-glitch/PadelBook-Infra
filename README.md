@@ -1,83 +1,71 @@
-# PadelBook — Frontend
+# PadelBook : infrastructure AWS (déploiement)
 
-Frontend HTML / CSS / JavaScript Vanilla pour l'application de réservation de terrains de padel.
+Projet ING-4-CIM, encadré par M. Hamdi Chebbi. Application de réservation de terrains de padel.
 
-## Démarrage
-1. Décompresser le projet.
-2. Ouvrir le dossier dans VS Code.
-3. Lancer `index.html` avec l'extension Live Server (recommandé).
-4. Parcourir les pages via la navigation.
+**Équipe** : MSALMI Sarra (déploiement, L4 à L7), BARAKET Chaima, HAGGUI Maram, HDHILI Molka.
 
-## Mode démonstration
-Le projet démarre avec `USE_MOCK_DATA: true` dans `js/config/api.config.js`.
-Les formulaires de connexion et d'inscription simulent une session locale. Pour tester le rôle administrateur, utiliser une adresse contenant `admin` (ex. `admin@padelbook.tn`) et un mot de passe d'au moins 6 caractères.
+Ce dépôt contient l'infrastructure **3 tiers** déployée sur AWS Academy Learner Lab (région us-east-1), **uniquement avec Terraform** (Infrastructure as Code). Le frontend est décrit dans [README-frontend.md](README-frontend.md).
 
-## Connexion au backend Flask
-Dans `js/config/api.config.js` :
-- Modifier `API_BASE_URL` selon l'adresse de votre API.
-- Passer `USE_MOCK_DATA` à `false`.
+## Architecture
 
-Les routes utilisées dans les services sont des conventions à adapter aux routes réelles du backend :
-- `POST /api/auth/login`
-- `POST /api/auth/register`
-- `GET /api/courts`
-- `GET/POST/DELETE /api/reservations`
-- `GET/POST /api/matches`
-- `POST /api/matches/:id/join`
-- `POST /api/payments`
-- `GET /api/payments`
+    Internet
+       |
+     [ALB]  (sous-réseaux publics, 2 zones)       <- port 80 seulement
+       |
+     [Serveurs applicatifs]  (ASG 2 à 3, sous-réseaux privés, 2 zones)
+       |                                   ^
+       |                          [Instance NAT] (SSH /32 + sortie Internet)
+       |
+     [RDS MySQL]  (sous-réseaux privés "data", chiffrée)
 
-Format de connexion attendu (à adapter) :
-```json
-{
-  "access_token": "JWT_TOKEN",
-  "user": {
-    "id": 1,
-    "first_name": "Jean",
-    "last_name": "Dupont",
-    "email": "jean@example.com",
-    "role": "player"
-  }
-}
-```
+Supervision : dashboard CloudWatch, 3 alarmes, logs nginx (groupe `/padelbook/nginx`).
+Stockage : bucket S3 `padelbook-app-<compte>` (secret de la base, privé, chiffré, versionné).
 
-## Arborescence
-- `pages/` : pages publiques, joueur et administrateur
-- `css/` : design system, styles globaux, composants et responsive
-- `js/config/` : configuration API
-- `js/services/` : communication REST
-- `js/components/` : composants partagés
-- `js/pages/` : comportements des pages
-- `assets/` : répertoire prévu pour les images et icônes
+## Structure du dépôt
 
-## Important
-Les données visibles dans les tableaux et cartes sont des données de démonstration. Elles ne sont ni réelles ni persistées. La sécurité des rôles et des autorisations doit impérativement être appliquée côté backend Flask : masquer un lien dans le frontend ne protège pas une route API.
-=======
-# PadelBook : infrastructure AWS 3-tiers
+- `infra/` : code Terraform (`main.tf`, `env/dev.tfvars`, modules `reseau`, `donnees`, `stockage`, `supervision`)
+- `scripts/` : scripts de démonstration et d'exploitation
+- `docs/` : journaux, rapport de coûts, sécurité
+- à la racine : frontend (`index.html`, `css/`, `js/`, `pages/`, `assets/`)
 
-Projet ING-4-CIM. Reservation de terrains de padel sur AWS Academy Learner Lab (us-east-1).
-Groupe : MSALMI Sarra, BARAKET Chaima, HAGGUI Maram, HDHILI Molka.
+## Utilisation (dans Git Bash)
 
-## Ce qui est deploye
-- L3 : VPC, 6 sous-reseaux, Internet Gateway, groupes de securite, NAT instance.
-- L4 : ALB, Launch Template, Auto Scaling Group (min 2, max 3, CPU 60 %).
-- L5 : RDS MySQL prive, sauvegardes, bucket S3 (en cours).
+Avant chaque session : copier les identifiants du Learner Lab, puis mettre ton IP publique en `/32` dans `infra/env/dev.tfvars` (variable `admin_cidrs`). L'IP s'obtient avec `curl -s https://checkip.amazonaws.com`.
 
-Le front est decrit dans `README-frontend.md`.
+| Action | Commande |
+|---|---|
+| Construire l'infrastructure | `bash scripts/apply.sh` |
+| Vérifier (site, 2 zones, NAT, base) | `bash scripts/verifier.sh` |
+| Requête SQL sur la base | `bash scripts/sql.sh "SELECT * FROM courts;"` |
+| Se connecter à un serveur (via la NAT) | `bash scripts/ssh-app.sh un "commande"` |
+| Test de panne (supprime un serveur) | `bash scripts/test-panne.sh` |
+| Démo d'alarme | `bash scripts/demo-alarme.sh nginx` ou `cpu` |
+| Restaurer la base depuis un snapshot | `bash scripts/restaurer.sh` |
+| **Tout détruire (obligatoire en fin de session)** | `bash scripts/destroy.sh` |
 
-## Prerequis
-Git Bash, Git, Terraform 1.11 ou plus, AWS CLI.
+`destroy.sh` prend d'abord un snapshot de la base, puis détruit tout et vérifie qu'il ne reste rien.
 
-## 1. Identifiants AWS (a chaque seance)
-1. AWS Academy : Start Lab, AWS Details, Show.
-2. Copier les 3 valeurs dans `~/.aws/credentials`.
-3. Verifier : `aws sts get-caller-identity`
+## Objectifs et résultats mesurés
 
-## 2. Premiere fois seulement
-```bash
-bash scripts/bootstrap-state.sh
-bash scripts/apply.sh
-bash scripts/verifier.sh
->>>>>>> 7a0574826664eab78eca41cac337eb63556530e7
-- Rapport de coûts : [docs/rapport-couts.md](docs/rapport-couts.md)
-- Sécurité : [docs/securite.md](docs/securite.md)
+| Objectif du cahier | Mesure |
+|---|---|
+| Reconstruction complète < 25 min | 8 min 38 s (518 s) |
+| Remplacement d'un serveur en panne < 8 min | 1 min 54 s (le site reste disponible) |
+| Restauration de la base depuis un snapshot | 8 min 42 s |
+| Budget < 30 $ | voir [docs/rapport-couts.md](docs/rapport-couts.md) |
+| CPU cible 60 % | politique de mise à l'échelle (target tracking) |
+| SSH uniquement via la NAT, IP en /32 | voir [docs/securite.md](docs/securite.md) |
+| Snapshot avant destruction | automatique dans `destroy.sh` |
+
+## Règles de travail
+
+- Infrastructure uniquement par Terraform, jamais par clic dans la console.
+- Une branche par tâche, une Pull Request, puis fusion dans `main`.
+- Aucun secret dans Git (`.pem`, `backend.hcl`, `*.tfstate` sont ignorés).
+- Détruire l'infrastructure à la fin de chaque session pour protéger le crédit.
+
+## Documentation
+
+- [Rapport de coûts](docs/rapport-couts.md)
+- [Sécurité](docs/securite.md)
+- Journaux : `docs/journal-destructions.md`, `docs/journal-pannes.md`, `docs/journal-couts.md`
