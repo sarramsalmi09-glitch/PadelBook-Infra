@@ -16,3 +16,4 @@ credentials
 *.key
 infra/modules/stockage/encryption.json
 *.loglog_instance.txt
+build/
