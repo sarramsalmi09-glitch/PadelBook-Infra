@@ -23,7 +23,7 @@ echo "   OK : l'ALB repond 200."
 echo
 echo "== 2. Repartition de charge : 10 requetes (on doit voir 2 instances et 2 zones)"
 for i in $(seq 1 10); do
-  curl -s --max-time 5 "http://$ALB/" | tr '\n' ' ' | sed 's/<[^>]*>/ /g'; echo
+  curl -s --max-time 5 "http://$ALB/" | tr '\n' ' ' | grep -o 'Instance : .*Zone : [a-z0-9-]*' | sed 's/<[^>]*>/ /g; s/&middot;/-/'
 done
 
 echo
