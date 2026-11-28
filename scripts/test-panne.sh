@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Test de panne : supprime UNE instance et mesure le temps de remplacement (objectif < 8 minutes).
+# Le temps s'arrete quand l'ALB voit de nouveau 2 cibles SAINES (healthy) en plus de l'instance supprimee.
 # Pendant ce temps, on interroge le site : il doit continuer a repondre 200.
 set -uo pipefail
 cd "$(dirname "$0")/../infra"
 
 ALB=$(terraform output -raw alb_dns_name)
 ASG=$(terraform output -raw asg_name)
+TG=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" --region us-east-1 \
+  --query "AutoScalingGroups[0].TargetGroupARNs[0]" --output text)
 
 ID=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" --region us-east-1 \
   --query "AutoScalingGroups[0].Instances[?LifecycleState=='InService'].InstanceId | [0]" --output text)
@@ -18,9 +21,9 @@ aws ec2 terminate-instances --instance-ids "$ID" --region us-east-1 >/dev/null
 while true; do
   T=$(( $(date +%s) - START ))
   CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "http://$ALB/health")
-  N=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" --region us-east-1 \
-    --query "length(AutoScalingGroups[0].Instances[?LifecycleState=='InService' && InstanceId!='$ID'])" --output text)
-  echo "  ${T}s   site : HTTP $CODE   instances en service (sans la supprimee) : $N / 2"
+  N=$(aws elbv2 describe-target-health --target-group-arn "$TG" --region us-east-1 \
+    --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy' && Target.Id!='$ID'])" --output text)
+  echo "  ${T}s   site : HTTP $CODE   cibles saines (sans la supprimee) : $N / 2"
   if [ "$N" -ge 2 ]; then
     echo
     echo "Remplacement termine en $(( T / 60 )) min $(( T % 60 )) s (objectif : moins de 8 min)."
