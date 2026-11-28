@@ -75,10 +75,9 @@ Git Bash, Git, Terraform 1.11 ou plus, AWS CLI.
 
 ## 2. Premiere fois seulement
 ```bash
-<<<<<<< HEAD
 bash scripts/bootstrap-state.sh
-=======
 bash scripts/apply.sh
 bash scripts/verifier.sh
->>>>>>> 25b1bb2425160dbb986aba42ceae7bb20898b07f
 >>>>>>> 7a0574826664eab78eca41cac337eb63556530e7
+- Rapport de coûts : [docs/rapport-couts.md](docs/rapport-couts.md)
+- Sécurité : [docs/securite.md](docs/securite.md)
