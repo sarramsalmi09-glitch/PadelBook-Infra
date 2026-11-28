@@ -143,6 +143,55 @@ resource "aws_launch_template" "app" {
     NB=$(MYSQL_PWD="$DB_PASSWORD" mysql -N -B -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM courts")
     set -x
     echo "PADELBOOK-L5-OK base connectee, terrains=$NB, $(date -u +%FT%TZ)" | tee /dev/console
+    # --- L5-5 : deployer l'application depuis l'archive S3 ---
+    # Si aucune archive n'est publiee (releases/current absent), on garde la page de test.
+    BUCKET="${var.secrets_bucket}"
+    if aws s3 cp "s3://$BUCKET/releases/current" /tmp/current --region us-east-1; then
+      ARCHIVE=$(cat /tmp/current)
+      aws s3 cp "s3://$BUCKET/releases/$ARCHIVE" /tmp/app.tar.gz --region us-east-1
+      install -d /opt/padelbook
+      tar xzf /tmp/app.tar.gz -C /opt/padelbook
+      for i in $(seq 1 20); do dnf install -y python3-pip && break || sleep 15; done
+      for i in $(seq 1 10); do pip3 install --target /opt/padelbook/lib -r /opt/padelbook/api/requirements.txt && break || sleep 15; done
+      id padelbook || useradd --system --shell /sbin/nologin padelbook
+      printf '%s\n' \
+        '[Unit]' \
+        'Description=PadelBook API (Gunicorn)' \
+        'After=network.target' \
+        '[Service]' \
+        'User=padelbook' \
+        'WorkingDirectory=/opt/padelbook/api' \
+        'EnvironmentFile=/etc/padelbook/db.env' \
+        'Environment=PYTHONPATH=/opt/padelbook/lib' \
+        'ExecStart=/usr/bin/python3 -m gunicorn --workers 2 --threads 4 --bind 127.0.0.1:8000 app:app' \
+        'Restart=always' \
+        '[Install]' \
+        'WantedBy=multi-user.target' > /etc/systemd/system/padelbook.service
+      systemctl daemon-reload
+      systemctl enable --now padelbook
+      for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break || sleep 2; done
+      curl -sf http://127.0.0.1:8000/health
+
+      # La page web, avec le nom et la zone du serveur
+      cp /opt/padelbook/web/index.html /usr/share/nginx/html/index.html
+      sed -i "s/__INSTANCE__/$IID/; s/__ZONE__/$AZ/" /usr/share/nginx/html/index.html
+
+      # Nginx envoie /slots, /bookings et /health vers l'API (on retire l'ancien /health fixe)
+      rm -f /etc/nginx/default.d/health.conf
+      printf '%s\n' \
+        'location ~ ^/(slots|bookings|health) {' \
+        '    proxy_pass http://127.0.0.1:8000;' \
+        '    proxy_set_header Host $host;' \
+        '    proxy_set_header X-Real-IP $remote_addr;' \
+        '}' > /etc/nginx/default.d/padelbook.conf
+      nginx -t
+      systemctl reload nginx
+      for i in $(seq 1 10); do curl -sf "http://127.0.0.1/slots?date=2026-01-01" > /dev/null && break || sleep 3; done
+      curl -sf "http://127.0.0.1/slots?date=2026-01-01" > /dev/null
+      echo "PADELBOOK-APP-OK version $ARCHIVE, $(date -u +%FT%TZ)" | tee /dev/console
+    else
+      echo "PADELBOOK-APP-ABSENT aucune archive dans S3, page de test conservee" | tee /dev/console
+    fi
   EOT
   )
 
