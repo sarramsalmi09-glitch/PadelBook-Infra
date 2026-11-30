@@ -44,3 +44,12 @@ Cette liste ne contient que des mesures présentes dans le code Terraform. Les l
 | Règles de sortie ouvertes (`egress` vers tout) | simplicité | limiter aux destinations utiles |
 | Base RDS en une seule zone | coût | `multi_az = true` en production |
 | Bucket S3 non détruit par `terraform destroy` | contournement des restrictions du Learner Lab | à supprimer à la main en fin de projet |
+## Limite du Learner Lab : mise a jour des serveurs
+
+L'action `autoscaling:StartInstanceRefresh` est interdite par le Learner Lab (erreur AccessDenied).
+Nous avons donc remplace l'Instance Refresh par un script, `scripts/deploy.sh`, qui remplace les serveurs un par un :
+1. il termine un serveur ;
+2. il attend que les autres serveurs soient sains dans l'ALB ;
+3. il passe au serveur suivant.
+
+Le site reste disponible pendant toute la mise a jour. Avec un compte AWS standard, on utiliserait l'Instance Refresh.
