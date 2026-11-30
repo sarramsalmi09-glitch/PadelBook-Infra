@@ -36,3 +36,14 @@ Chaque `apply.sh` et `destroy.sh` ajoute une ligne ici automatiquement.
 2026-11-28T15:33:51Z | apply | 532 s
 2026-11-28T15:51:24Z | snapshot | padelbook-manuel-20261128-1648
 2026-11-28T15:54:04Z | destroy | 348 s
+2026-11-28T20:33:42Z | archive | padelbook-20261128-203337.tar.gz
+2026-11-28T20:43:23Z | apply | 531 s
+2026-11-28T21:17:33Z | archive | padelbook-20261128-211728.tar.gz
+2026-11-28T21:25:47Z | archive | padelbook-20261128-212525.tar.gz
+2026-11-28T21:29:24Z | archive | padelbook-20261128-212918.tar.gz
+2026-11-28T21:33:15Z | deploy | 227 s
+2026-11-28T21:39:17Z | apply | 36 s
+2026-11-28T21:39:55Z | archive | padelbook-20261128-213950.tar.gz
+2026-11-28T21:51:01Z | deploy | 663 s
+2026-11-28T21:56:54Z | snapshot | padelbook-manuel-20261128-2253
+2026-11-28T21:59:49Z | destroy | 361 s
