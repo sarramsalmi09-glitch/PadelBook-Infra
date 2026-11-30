@@ -85,7 +85,7 @@ resource "aws_launch_template" "app" {
     AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
 
     echo "<h1>PadelBook</h1><p>Instance : $IID</p><p>Zone : $AZ</p>" > /usr/share/nginx/html/index.html
-    echo 'location = /health { default_type text/plain; return 200 "ok"; }' > /etc/nginx/default.d/health.conf
+    echo 'location = /health { default_type text/plain; if (!-f /run/padelbook-pret) { return 503; } return 200 "ok"; }' > /etc/nginx/default.d/health.conf
     systemctl enable --now nginx
     
     # --- L6 : envoyer les journaux nginx dans CloudWatch Logs ---
@@ -190,6 +190,7 @@ resource "aws_launch_template" "app" {
       curl -sf "http://127.0.0.1/slots?date=2026-01-01" > /dev/null
       echo "PADELBOOK-APP-OK version $ARCHIVE, $(date -u +%FT%TZ)" | tee /dev/console
     else
+      touch /run/padelbook-pret
       echo "PADELBOOK-APP-ABSENT aucune archive dans S3, page de test conservee" | tee /dev/console
     fi
   EOT
@@ -223,7 +224,7 @@ resource "aws_autoscaling_group" "app" {
   target_group_arns   = [aws_lb_target_group.app.arn]
 
   health_check_type         = "ELB"
-  health_check_grace_period = 300
+  health_check_grace_period = 420
   wait_for_capacity_timeout = "10m"
 
   launch_template {
